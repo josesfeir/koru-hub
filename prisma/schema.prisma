@@ -75,6 +75,7 @@ enum JoinPolicy {
 }
 
 enum PaymentProvider {
+  WHOP
   MERCADO_PAGO
   MANUAL
 }
@@ -349,25 +350,29 @@ model PaymentConfig {
   platformFeeBps        Int             @default(1000)
   payoutDelayDays       Int             @default(30)
   enabled               Boolean         @default(false)
+  /// La cuenta del proveedor es de su entorno de pruebas: no sirve con la clave real.
+  sandbox               Boolean         @default(false)
   community             Community       @relation(fields: [communityId], references: [id], onDelete: Restrict)
   createdAt             DateTime        @default(now())
   updatedAt             DateTime        @updatedAt
 }
 
 model Plan {
-  id            String          @id @default(cuid())
-  communityId   String
-  name          String
-  description   String?
-  amount        Decimal         @db.Decimal(18, 2)
-  currency      String
-  interval      BillingInterval
-  active        Boolean         @default(true)
-  community     Community       @relation(fields: [communityId], references: [id], onDelete: Restrict)
-  subscriptions Subscription[]
-  courses       Course[]
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  id                String          @id @default(cuid())
+  communityId       String
+  name              String
+  description       String?
+  amount            Decimal         @db.Decimal(18, 2)
+  currency          String
+  interval          BillingInterval
+  active            Boolean         @default(true)
+  /// Producto que representa este plan en la pasarela. Se crea en el primer pago.
+  providerProductId String?
+  community         Community       @relation(fields: [communityId], references: [id], onDelete: Restrict)
+  subscriptions     Subscription[]
+  courses           Course[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@unique([id, communityId])
   @@index([communityId, active])

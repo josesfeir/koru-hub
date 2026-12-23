@@ -7,7 +7,9 @@ import { fields, run, UserError, type ActionResult } from "@/src/lib/action";
 import { requirePermission } from "@/src/lib/auth/guards";
 import { audit } from "@/src/lib/community";
 import { prisma } from "@/src/lib/db";
+import { formatDate } from "@/src/lib/format";
 import { paymentsEnabled } from "@/src/lib/organization";
+import { cancelNow, stopRenewals } from "@/src/lib/payments/whop";
 
 /** Las instituciones no venden acceso: ninguna acción de planes corre para ellas. */
 async function billingContext(slug: string) {
@@ -76,7 +78,7 @@ export async function togglePlan(_: ActionResult, formData: FormData): Promise<A
   });
 }
 
-/** Acceso manual mientras la pasarela esté pendiente. No registra pagos: no hubo cobro verificado. */
+/** Acceso manual, para pagos recibidos por fuera. No registra pagos: no hubo cobro verificado. */
 export async function reviewSubscription(_: ActionResult, formData: FormData): Promise<ActionResult> {
   return run(async () => {
     const data = z
@@ -90,6 +92,17 @@ export async function reviewSubscription(_: ActionResult, formData: FormData): P
     if (!subscription) throw new UserError("Esa suscripción ya no existe.");
     const now = new Date();
     const activate = data.decision === "activate";
+
+    if (!activate && subscription.provider === "WHOP" && subscription.providerSubscriptionId) {
+      if (subscription.plan.interval !== "ONE_TIME") {
+        // Ya pagó este período: se detiene el próximo cobro y Whop avisa cuando termina.
+        await stopRenewals({ id: subscription.id });
+        refresh(data.slug);
+        const end = subscription.currentPeriodEnd;
+        return end ? `No se cobrará de nuevo. Conserva el acceso hasta el ${formatDate(end, community.timezone)}.` : "No se cobrará de nuevo.";
+      }
+      await cancelNow(subscription.providerSubscriptionId);
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.subscription.update({

@@ -7,6 +7,7 @@ import { fields, run, UserError, type ActionResult } from "@/src/lib/action";
 import { requirePlatformOwner } from "@/src/lib/auth/platform";
 import { audit } from "@/src/lib/community";
 import { prisma } from "@/src/lib/db";
+import { stopRenewals } from "@/src/lib/payments/whop";
 
 async function notifyCommunityOwner(communityId: string, slug: string, title: string, path: string) {
   const owner = await prisma.communityMember.findFirst({ where: { communityId, role: "OWNER" } });
@@ -109,6 +110,7 @@ export async function setCommunitySuspended(_: ActionResult, formData: FormData)
       });
     });
     revalidatePath("/", "layout");
+    if (suspended) await stopRenewals({ communityId: data.communityId });
   });
 }
 
@@ -135,5 +137,6 @@ export async function setUserSuspended(_: ActionResult, formData: FormData): Pro
       });
     });
     revalidatePath("/platform/users");
+    if (suspended) await stopRenewals({ member: { userId: target.id } });
   });
 }

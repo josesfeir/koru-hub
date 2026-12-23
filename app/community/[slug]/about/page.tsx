@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { joinCommunity, leaveCommunity, requestPlan } from "@/src/actions/community";
+import { manageSubscription } from "@/src/actions/payments";
 import { ActionForm } from "@/src/components/action-form";
 import { CommunityLogo } from "@/src/components/community-logo";
 import { Markdown } from "@/src/components/markdown";
@@ -15,18 +16,20 @@ import { getCommunity, getMembership, requireCommunity } from "@/src/lib/auth/gu
 import { isStaff } from "@/src/lib/auth/permissions";
 import { getCurrentUser } from "@/src/lib/auth/session";
 import { prisma } from "@/src/lib/db";
-import { formatMoney, intervalLabels } from "@/src/lib/format";
+import { formatDate, formatMoney, intervalLabels } from "@/src/lib/format";
 import { isInstitution, organizationLabels } from "@/src/lib/organization";
+import { connectedAccount } from "@/src/lib/payments/whop";
 
-type Props = { params: Promise<{ slug: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ pago?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const community = await getCommunity((await params).slug);
   return { title: community?.name ?? "Comunidad", description: community?.tagline ?? undefined };
 }
 
-export default async function AboutPage({ params }: Props) {
+export default async function AboutPage({ params, searchParams }: Props) {
   const { slug } = await params;
+  const { pago } = await searchParams;
   const community = await requireCommunity(slug);
   const user = await getCurrentUser();
   const member = await getMembership(community.id);
@@ -42,6 +45,15 @@ export default async function AboutPage({ params }: Props) {
   const pendingPlans = member
     ? await prisma.subscription.findMany({ where: { memberId: member.id, status: "PENDING" }, select: { planId: true } })
     : [];
+  const [account, paidSubscriptions] = await Promise.all([
+    connectedAccount(community.id),
+    member
+      ? prisma.subscription.findMany({
+          where: { memberId: member.id, provider: "WHOP", providerSubscriptionId: { not: null }, status: { in: ["ACTIVE", "PAST_DUE"] } },
+          include: { plan: { select: { name: true } } },
+        })
+      : [],
+  ]);
   const pendingIds = new Set(pendingPlans.map((plan) => plan.planId));
   const next = `/community/${slug}/about`;
   const brand = community.whiteLabel?.status === "APPROVED" ? brandForCommunity(community) : undefined;
@@ -74,6 +86,11 @@ export default async function AboutPage({ params }: Props) {
         </div>
 
         <div className="panel stack" style={{ marginBottom: 20 }}>
+          {pago === "listo" && !canEnter && user && (
+            <p className="notice notice--info">
+              Estamos confirmando tu pago con Whop. Suele tardar menos de un minuto. <Link className="link" href={`${next}?pago=listo`}>Actualizar</Link>
+            </p>
+          )}
           {canEnter ? (
             <Link className="button button--primary" href={`/community/${slug}`}>Entrar a la comunidad</Link>
           ) : member?.status === "SUSPENDED" ? (
@@ -93,20 +110,23 @@ export default async function AboutPage({ params }: Props) {
                     </p>
                     {plan.description && <p className="small muted">{plan.description}</p>}
                   </div>
-                  {pendingIds.has(plan.id) ? (
+                  {pendingIds.has(plan.id) && !account ? (
                     <span className="tag tag--copper">Solicitud en revisión</span>
                   ) : user ? (
                     <ActionForm action={requestPlan} fields={{ slug, planId: plan.id }}>
-                      <SubmitButton small>Solicitar acceso</SubmitButton>
+                      <SubmitButton small>{account ? "Pagar" : "Solicitar acceso"}</SubmitButton>
                     </ActionForm>
                   ) : (
-                    <Link className="button button--primary button--small" href={`/login?next=${encodeURIComponent(next)}`}>Entrar para solicitar</Link>
+                    <Link className="button button--primary button--small" href={`/login?next=${encodeURIComponent(next)}`}>{account ? "Entrar para pagar" : "Entrar para solicitar"}</Link>
                   )}
                 </div>
               ))}
               {plans.length > 0 && (
                 <p className="small muted" style={{ marginTop: 12 }}>
-                  El pago en línea llegará pronto. Por ahora, el equipo de la comunidad confirma tu acceso.
+                  {account
+                    ? "Pagas en Whop y tu acceso se activa cuando se confirma el pago."
+                    : "El equipo de la comunidad confirma tu acceso."}
+                  {account?.sandbox && " Modo de prueba: no se cobra dinero real."}
                 </p>
               )}
             </div>
@@ -129,6 +149,28 @@ export default async function AboutPage({ params }: Props) {
           <section className="panel" style={{ marginBottom: 20 }}>
             <h2 style={{ marginBottom: 10 }}>Reglas</h2>
             <Markdown>{community.rules}</Markdown>
+          </section>
+        )}
+        {paidSubscriptions.length > 0 && (
+          <section className="panel" style={{ marginBottom: 20 }}>
+            <h2 style={{ marginBottom: 10 }}>Tu suscripción</h2>
+            {paidSubscriptions.map((subscription) => (
+              <div className="plan-row" key={subscription.id}>
+                <div>
+                  <strong>{subscription.plan.name}</strong>
+                  <p className="small muted">
+                    {subscription.status === "PAST_DUE"
+                      ? "El último cobro falló. Revisa tu medio de pago."
+                      : subscription.currentPeriodEnd
+                        ? `${subscription.cancelledAt ? "Termina" : "Se renueva"} el ${formatDate(subscription.currentPeriodEnd, community.timezone)}`
+                        : "Pago único"}
+                  </p>
+                </div>
+                <ActionForm action={manageSubscription} fields={{ slug, subscriptionId: subscription.id }} quiet>
+                  <SubmitButton small variant="quiet">Gestionar en Whop</SubmitButton>
+                </ActionForm>
+              </div>
+            ))}
           </section>
         )}
         {member?.status === "ACTIVE" && member.role !== "OWNER" && (

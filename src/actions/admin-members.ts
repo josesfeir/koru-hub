@@ -12,6 +12,7 @@ import { brandForCommunity } from "@/src/lib/brand";
 import { audit } from "@/src/lib/community";
 import { prisma } from "@/src/lib/db";
 import { createInvitation } from "@/src/lib/invitations";
+import { connectedAccount, stopRenewals } from "@/src/lib/payments/whop";
 import { adjustXp } from "@/src/lib/gamification/award";
 
 const refresh = (slug: string) => revalidatePath(`/community/${slug}`, "layout");
@@ -110,6 +111,7 @@ export async function setMemberStatus(_: ActionResult, formData: FormData): Prom
       });
     });
     refresh(data.slug);
+    if (data.status !== "ACTIVE") await stopRenewals({ memberId: target.id });
   });
 }
 
@@ -250,6 +252,9 @@ export async function transferCommunity(_: ActionResult, formData: FormData): Pr
     if (target.id === member.id || target.status !== "ACTIVE") {
       throw new UserError("Elige a una persona activa de la comunidad.");
     }
+    if (await connectedAccount(community.id)) {
+      throw new UserError("Los cobros llegan a la cuenta de Whop de la persona dueña actual. Escribe a la plataforma para transferir la comunidad.");
+    }
     await prisma.$transaction(async (tx) => {
       // Primero se libera el índice único de dueño.
       await tx.communityMember.update({ where: { id: member.id }, data: { role: "ADMIN" } });
@@ -275,6 +280,7 @@ export async function deleteCommunity(_: ActionResult, formData: FormData): Prom
     const { community, user } = await requirePermission(data.slug, "community.delete");
     if (data.confirm !== community.slug) throw new UserError(`Escribe ${community.slug} para confirmar.`);
     await confirmPassword(user.id, data.password);
+    await stopRenewals({ communityId: community.id });
     await prisma.$transaction(async (tx) => {
       await tx.community.update({ where: { id: community.id }, data: { deletedAt: new Date() } });
       await audit(tx, {

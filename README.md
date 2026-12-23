@@ -51,7 +51,7 @@ Al registrarse se elige entrar como estudiante, creador o institución. Un cread
 
 ## Pendiente
 
-- **Pasarela de pago.** Hoy no se cobra dinero: el miembro solicita un plan y el dueño lo activa a mano. El contrato y los pasos de integración están en [`src/lib/payments/gateway.ts`](src/lib/payments/gateway.ts). El webhook `/api/webhooks/mercadopago` responde 501 hasta entonces. Las tablas `Payment`, `LedgerEntry`, `WebhookEvent` y `PaymentConfig` ya existen.
+- **Cobros reales.** La integración con Whop está lista en modo de prueba (ver [Cobros con Whop](#cobros-con-whop)). Sin configurarla, el miembro solicita un plan y el dueño lo activa a mano.
 - **Subida de archivos.** Logos, portadas y fotos se configuran con una URL `https`.
 - **Verificación de correo.** Las cuentas se crean sin confirmar el correo.
 - **Correo con Brevo por SMTP y verificación en 2 pasos.** Esperan a tener dominio propio.
@@ -103,6 +103,9 @@ npm run test
 | `ENCRYPTION_KEY` | Recomendada | Cifra el token del Pixel de cada comunidad. Sin ella, solo se guarda el ID |
 | `META_PIXEL_ID` | Opcional | Pixel propio de Koru Hub en las páginas de la plataforma |
 | `META_CAPI_TOKEN` | Opcional | Token de la API de Conversiones para ese Pixel |
+| `WHOP_API_KEY` | Para cobrar | Clave real de Whop. Si existe, tiene prioridad sobre la de pruebas |
+| `WHOP_SANDBOX_API_KEY` | Opcional | Clave de `sandbox.whop.com`. Los pagos no son reales |
+| `WHOP_WEBHOOK_SECRET` | Con Whop | Secreto `ws_…` del webhook. Sin él, ningún pago activa el acceso |
 | `RESEND_API_KEY` | Opcional | Envía correos de invitación y recuperación |
 | `EMAIL_FROM` | Opcional | Remitente de los correos |
 
@@ -111,6 +114,16 @@ npm run test
 **Sin `RESEND_API_KEY`** las invitaciones muestran el enlace para copiarlo, pero **recuperar contraseña no llega a nadie**: el enlace solo queda en los logs. Configúrala antes de abrir la plataforma a clientes.
 
 **Previews:** las migraciones corren en cada despliegue. Usa una base o rama distinta para Preview, para que un cambio en revisión no toque la base de producción.
+
+## Cobros con Whop
+
+El dueño activa los cobros en **Administrar → Planes y pagos**. Koru Hub crea una cuenta de Whop para esa comunidad, hija de la cuenta de la plataforma, y le fija la comisión de `PaymentConfig.platformFeeBps` (1000 = 10%). Whop aparta la comisión en cada pago. En la misma página ve su saldo, verifica su identidad y retira, con los componentes oficiales de Whop (`src/components/wallet.tsx`).
+
+1. Guarda la clave en `WHOP_SANDBOX_API_KEY` (pruebas) o `WHOP_API_KEY` (dinero real).
+2. En el panel de Whop, **Developer → Webhooks → Create webhook**, con la URL `https://tu-dominio/api/webhooks/whop`, **Subaccount events** activado y estos eventos: `payment.succeeded`, `payment.failed`, `membership.activated`, `membership.updated`, `refund.created`, `refund.updated`, `dispute.created`, `dispute.updated`.
+3. Guarda el secreto del webhook en `WHOP_WEBHOOK_SECRET`.
+
+En modo de prueba solo el Platform Owner puede activar cobros, en comunidades de las que sea dueño: cualquiera entra con una tarjeta falsa. Las cuentas de prueba no sirven con la clave real; al cambiarla, cada comunidad activa los cobros de nuevo. Whop no admite córdobas (NIO).
 
 ## Platform Owner
 
@@ -139,7 +152,7 @@ Los enlaces de invitación usan siempre `APP_URL`.
 
 ## Pixel de Meta
 
-Cada dueño conecta su Pixel en **Administrar → Pixel de Meta**. Se mide `PageView` y `ViewContent` en la página pública, y `CompleteRegistration`, `Lead` e `InitiateCheckout` desde el servidor. `Purchase` queda listo para el webhook de pagos (ver `src/lib/payments/gateway.ts`).
+Cada dueño conecta su Pixel en **Administrar → Pixel de Meta**. Se mide `PageView` y `ViewContent` en la página pública, y `CompleteRegistration`, `Lead` e `InitiateCheckout` desde el servidor. `Purchase` está pendiente (ver `src/lib/payments/whop.ts`).
 
 - Nada se carga ni se envía hasta que la persona acepta el aviso de medición.
 - El Pixel nunca se carga en el área de miembros ni en el panel, y no sigue la navegación interna.

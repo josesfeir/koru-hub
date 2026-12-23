@@ -34,7 +34,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
       prisma.lessonProgress.count({ where: { completedAt: { gte: since }, member: { communityId: id } } }),
       prisma.communityMember.count({ where: { communityId: id, status: "PENDING" } }),
       prisma.report.count({ where: { communityId: id, status: "OPEN" } }),
-      prisma.subscription.count({ where: { communityId: id, status: "PENDING" } }),
+      prisma.subscription.count({ where: { communityId: id, status: "PENDING", provider: "MANUAL" } }),
       prisma.subscription.findMany({ where: { communityId: id, status: "ACTIVE" }, select: { amount: true, plan: { select: { interval: true } } } }),
       prisma.communityMember.findMany({ where: { communityId: id, joinedAt: { gte: weeksAgo } }, select: { joinedAt: true } }),
       prisma.course.count({ where: { communityId: id } }),
@@ -90,7 +90,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
             {formatMoney(monthly, community.currency, community.locale)}
           </p>
           <p className="small muted">
-            Calculado por mes con {subscriptions.length} {subscriptions.length === 1 ? "suscripción activa" : "suscripciones activas"}. No son cobros confirmados: la pasarela de pago está pendiente.
+            Calculado por mes con {subscriptions.length} {subscriptions.length === 1 ? "suscripción activa" : "suscripciones activas"}. No son cobros confirmados: los pagos recibidos están en Planes y pagos.
           </p>
         </section>
         ) : (

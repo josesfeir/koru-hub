@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Next.js with TypeScript on Vercel, PostgreSQL through Prisma, own email-and-password sessions, and Mercado Pago as the planned payment provider. Payment integration is pending; access is granted manually until then.
+Next.js with TypeScript on Vercel, PostgreSQL through Prisma, own email-and-password sessions, and Whop as the payment provider. Payments run in test mode; communities without Whop grant access manually.
 
 ## Users
 
@@ -22,14 +22,14 @@ Enable a community owner to create a branded community, invite and delegate staf
 
 ## Positioning
 
-A multi-tenant operating system for independent communities that combines a Skool-like membership and learning experience with owner-controlled branding, delegated staff administration, and localized Mercado Pago payments.
+A multi-tenant operating system for independent communities that combines a Skool-like membership and learning experience with owner-controlled branding, delegated staff administration, and localized payments through Whop.
 
 ## Operating Context
 
 - A person creates an account and establishes a community tenant.
 - The owner invites administrators, managers, agents, moderators, and instructors with scoped permissions.
 - The owner configures branding, plans, courses, content, and payment settings.
-- Customers purchase community access through Mercado Pago in the community's supported local currency.
+- Customers purchase community access through Whop in the community's supported local currency.
 - One Platform Owner account administers the platform: verifies institutions, approves white-label requests, and suspends communities or users.
 - Community tenants can be creators, training institutes, universities, companies, or non-profits.
 - White-label branding activates only after Platform Owner approval.
@@ -41,12 +41,12 @@ A multi-tenant operating system for independent communities that combines a Skoo
 - Global platform roles and community-scoped operational roles.
 - Role, subscription, and content entitlement are separate concerns.
 - Owner, administrator, manager, agent, moderator, instructor, member, and client/member behaviors must remain distinguishable.
-- A community owner can configure local-currency pricing through Mercado Pago.
-- Mercado Pago Connect or platform-collection flows must support direct merchant onboarding where available and a documented fallback where Connect is unavailable.
+- A community owner can configure local-currency pricing through Whop.
+- Each community collects in its own Whop subaccount and the platform commission is taken on every payment. Communities without Whop fall back to manual access.
 - Payments activate access through verified, idempotent webhooks rather than browser redirects.
 - Financial records must preserve original amount and currency and use an auditable ledger.
 - The first implementation targets a responsive web application deployed on Vercel and connected to GitHub.
-- Exact production Mercado Pago account configuration, tax treatment, country availability, and commercial terms remain external deployment decisions.
+- Exact production Whop account configuration, tax treatment, country availability, and commercial terms remain external deployment decisions.
 
 ## Brand Commitments
 

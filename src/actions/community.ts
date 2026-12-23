@@ -7,7 +7,9 @@ import { z } from "zod";
 import { fields, run, UserError, type ActionResult } from "@/src/lib/action";
 import { provisionCommunity } from "@/src/lib/community";
 import { prisma } from "@/src/lib/db";
+import { isSubscriptionActive } from "@/src/lib/access";
 import { slugify } from "@/src/lib/format";
+import { checkoutUrl, connectedAccount, stopRenewals } from "@/src/lib/payments/whop";
 import { countryByCode, countryCodes } from "@/src/lib/countries";
 import { institutionTypes, paymentsEnabled } from "@/src/lib/organization";
 import { optionalHttpsUrl } from "@/src/lib/validation";
@@ -128,7 +130,7 @@ export async function joinCommunity(_: ActionResult, formData: FormData): Promis
   });
 }
 
-/** Sin pasarela, el plan queda como solicitud que el dueño activa a mano. */
+/** Con cobros activos lleva a pagar. Sin ellos, queda como solicitud que el dueño activa a mano. */
 export async function requestPlan(_: ActionResult, formData: FormData): Promise<ActionResult> {
   return run(async () => {
     const { slug, planId } = z.object({ slug: z.string(), planId: z.string() }).parse(fields(formData));
@@ -140,18 +142,26 @@ export async function requestPlan(_: ActionResult, formData: FormData): Promise<
     const existing = await getMembership(community.id);
     if (existing?.status === "SUSPENDED") throw new UserError("Tu acceso a esta comunidad está suspendido.");
 
-    await prisma.$transaction(async (tx) => {
+    const account = await connectedAccount(community.id);
+
+    const subscription = await prisma.$transaction(async (tx) => {
       const member = await tx.communityMember.upsert({
         where: { communityId_userId: { communityId: community.id, userId: user.id } },
         create: { communityId: community.id, userId: user.id, status: "PENDING" },
         update: existing?.status === "ACTIVE" ? {} : { status: "PENDING", role: "MEMBER" },
       });
-      const open = await tx.subscription.findFirst({
+      const open = await tx.subscription.findMany({
         where: { memberId: member.id, planId: plan.id, status: { in: ["PENDING", "ACTIVE"] } },
       });
-      if (open) throw new UserError("Ya tienes una solicitud o suscripción para este plan.");
-      await tx.subscription.create({
+      if (open.some((item) => (account ? isSubscriptionActive(item) : true))) {
+        throw new UserError("Ya tienes una solicitud o suscripción para este plan.");
+      }
+      // Quien dejó el pago a medias retoma la misma suscripción.
+      const pending = open.find((item) => item.status === "PENDING");
+      if (pending) return tx.subscription.update({ where: { id: pending.id }, data: { provider: "WHOP" } });
+      return tx.subscription.create({
         data: {
+          provider: account ? "WHOP" : "MANUAL",
           communityId: community.id,
           memberId: member.id,
           planId: plan.id,
@@ -166,6 +176,7 @@ export async function requestPlan(_: ActionResult, formData: FormData): Promise<
       user,
       data: { value: Number(plan.amount), currency: plan.currency, content_name: plan.name, content_ids: [plan.id] },
     });
+    if (account) redirect(await checkoutUrl(account.id, plan, subscription.id, `/community/${slug}/about?pago=listo`));
     await notifyOwner(community.id, `${user.name} solicitó el plan ${plan.name}`, `/community/${slug}/admin/plans`);
     revalidatePath(`/community/${slug}`, "layout");
     return "Solicitud enviada. El equipo de la comunidad activará tu acceso.";
@@ -182,6 +193,7 @@ export async function leaveCommunity(_: ActionResult, formData: FormData): Promi
     if (member.role === "OWNER") {
       throw new UserError("Transfiere la comunidad antes de salir.");
     }
+    await stopRenewals({ memberId: member.id });
     await prisma.communityMember.update({
       where: { id: member.id },
       data: { status: "LEFT", role: "MEMBER" },
