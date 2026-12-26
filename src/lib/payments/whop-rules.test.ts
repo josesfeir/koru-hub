@@ -57,13 +57,25 @@ describe("estados", () => {
 describe("paymentAmounts", () => {
   it("separa comisión y neto", () => {
     const fees = [{ origin: "application_fee", amount: { currency: "usd", amount: "3.00" } }];
-    expect(paymentAmounts(payment(), fees)).toEqual({ currency: "USD", gross: 30, commission: 3, hasCommission: true, net: 24.98, refunded: 0 });
+    expect(paymentAmounts(payment(), fees)).toEqual({
+      gross: 30, commission: 3, hasCommission: true, net: 24.98, refunded: 0,
+      charged: { currency: "USD", amount: 30, commission: 3, net: 24.98 },
+    });
     expect(paymentAmounts(payment(), []).hasCommission).toBe(false);
   });
 
-  it("convierte a la moneda del plan lo que Whop informa en dólares", () => {
+  it("informa en dólares un pago en pesos y conserva el monto original", () => {
     const clp = payment({ total: { currency: "clp", amount: "30000" } });
     const fees = [{ origin: "application_fee", amount: { currency: "usd", amount: "3.00" } }];
-    expect(paymentAmounts(clp, fees)).toMatchObject({ currency: "CLP", gross: 30000, commission: 3000, net: 24980 });
+    const expected = { gross: 30, commission: 3, net: 24.98, charged: { currency: "CLP", amount: 30000, commission: 3000, net: 24980 } };
+    expect(paymentAmounts(clp, fees)).toMatchObject(expected);
+    const allClp = { ...clp, amount_after_fees: { currency: "clp", amount: "24980" }, refunded_amount: { currency: "clp", amount: "10000" } };
+    expect(paymentAmounts(allClp, fees)).toMatchObject({ ...expected, refunded: 10 });
+  });
+
+  it("no guarda en cero un pago cobrado sin total en dólares", () => {
+    const clp = payment({ total: { currency: "clp", amount: "30000" }, usd_total: null });
+    expect(() => paymentAmounts({ ...clp, paid_at: "2026-12-26T00:00:00Z" }, [])).toThrow("dólares");
+    expect(paymentAmounts({ ...clp, amount_after_fees: null, refunded_amount: null }, []).gross).toBe(0);
   });
 });

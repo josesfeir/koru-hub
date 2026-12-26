@@ -60,7 +60,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
     }),
     prisma.payment.findMany({
       where: { communityId: community.id, paidAt: { not: null } },
-      include: { user: { select: { name: true } }, subscription: { select: { plan: { select: { name: true } } } } },
+      include: { user: { select: { name: true } }, subscription: { select: { plan: { select: { name: true } } } }, ledgerEntries: { where: { type: "PAYMENT" } } },
       orderBy: { paidAt: "desc" },
       take: 50,
     }),
@@ -72,7 +72,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
 
   return (
     <>
-      <PageHeading title="Planes y pagos" description={`Precios en ${community.currency}.`} />
+      <PageHeading title="Planes y pagos" description={`Precios en ${community.currency}.${account ? " Ingresos y saldo en dólares." : ""}`} />
       <section className="panel pending-note" style={{ marginBottom: 20 }}>
         {account ? <CreditCard size={20} aria-hidden /> : <Clock size={20} aria-hidden />}
         <div className="stack">
@@ -202,14 +202,14 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
             <table className="table">
               <thead><tr><th>Fecha</th><th>Persona</th><th>Plan</th><th>Pagó</th><th>Comisión</th><th>Para ti</th><th>Estado</th></tr></thead>
               <tbody>
-                {payments.map((payment) => (
+                {payments.map(({ ledgerEntries: [entry], ...payment }) => (
                   <tr key={payment.id}>
                     <td className="small muted">{formatDate(payment.paidAt!, community.timezone)}</td>
                     <td>{payment.user.name}</td>
                     <td>{payment.subscription?.plan.name}</td>
-                    <td>{money(payment.amount, payment.currency)}</td>
-                    <td>{money(payment.commissionAmount, payment.currency)}</td>
-                    <td>{money(payment.netAmount, payment.currency)}</td>
+                    <td>{money(entry?.grossAmount, "USD")}</td>
+                    <td>{money(entry?.commissionAmount, "USD")}</td>
+                    <td>{money(entry?.netAmount, "USD")}</td>
                     <td><span className={`tag${payment.status === "APPROVED" ? " tag--ok" : " tag--copper"}`}>{paymentLabels[payment.status]}</span></td>
                   </tr>
                 ))}

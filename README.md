@@ -125,6 +125,10 @@ El dueño activa los cobros en **Administrar → Planes y pagos**. Koru Hub crea
 
 En modo de prueba solo el Platform Owner puede activar cobros, en comunidades de las que sea dueño: cualquiera entra con una tarjeta falsa. Las cuentas de prueba no sirven con la clave real; al cambiarla, cada comunidad activa los cobros de nuevo. Whop no admite córdobas (NIO).
 
+El panel muestra ingresos y saldo en dólares, como los informa Whop. `LedgerEntry` se guarda en USD y `Payment` conserva el monto y la moneda que pagó el alumno.
+
+**Pasar a producción:** crea la clave y el webhook en `whop.com` (no en `sandbox.whop.com`), guarda `WHOP_API_KEY` y el nuevo `WHOP_WEBHOOK_SECRET`, y vuelve a desplegar. Sin `WHOP_WEBHOOK_SECRET` los cobros quedan apagados.
+
 ## Platform Owner
 
 El rol se asigna solo por SQL, y la base admite una única cuenta con él. Después de desplegar y registrarte, ejecuta en el SQL Editor de Neon:

@@ -31,6 +31,8 @@ const PERIOD_DAYS = { MONTHLY: 30, QUARTERLY: 90, YEARLY: 365, ONE_TIME: null } 
 
 /** La clave real tiene prioridad. Con solo la de pruebas, nadie paga dinero de verdad. */
 export function whopEnvironment() {
+  // Sin webhook la persona pagaría y nunca recibiría su acceso.
+  if (!process.env.WHOP_WEBHOOK_SECRET) return null;
   if (process.env.WHOP_API_KEY) {
     return { key: process.env.WHOP_API_KEY, base: "https://api.whop.com/api/v1", sandbox: false };
   }
@@ -244,10 +246,10 @@ export async function syncPayment(paymentId: string) {
   const previous = await prisma.payment.findUnique({ where: { providerPaymentId: payment.id } });
   const data = {
     status,
-    amount: amounts.gross,
-    currency: amounts.currency,
-    commissionAmount: amounts.commission,
-    netAmount: amounts.net,
+    amount: amounts.charged.amount,
+    currency: amounts.charged.currency,
+    commissionAmount: amounts.charged.commission,
+    netAmount: amounts.charged.net,
     payerEmail: payment.customer_email,
     paymentMethod: payment.payment_method_type,
     paidAt: payment.paid_at && new Date(payment.paid_at),
@@ -268,7 +270,7 @@ export async function syncPayment(paymentId: string) {
       update: data,
     });
     const entry = async (type: "PAYMENT" | "REFUND" | "DISPUTE", grossAmount: number, commissionAmount: number, netAmount: number, description: string) => {
-      const values = { grossAmount, commissionAmount, netAmount, currency: amounts.currency, description };
+      const values = { grossAmount, commissionAmount, netAmount, currency: "USD", description };
       await tx.ledgerEntry.upsert({
         where: { paymentId_type: { paymentId: saved.id, type } },
         create: { ...values, type, paymentId: saved.id, communityId: subscription.communityId },

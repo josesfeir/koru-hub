@@ -8,6 +8,7 @@ import { can } from "@/src/lib/auth/permissions";
 import { prisma } from "@/src/lib/db";
 import { formatMoney, formatNumber, nowMs } from "@/src/lib/format";
 import { paymentsEnabled } from "@/src/lib/organization";
+import { connectedAccount } from "@/src/lib/payments/whop";
 
 export const metadata: Metadata = { title: "Resumen" };
 
@@ -26,7 +27,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
   const since = new Date(now - 30 * DAY);
   const weeksAgo = new Date(now - 8 * 7 * DAY);
   const sells = paymentsEnabled(community.organizationType);
-  const [active, recent, posts, lessons, pendingMembers, openReports, pendingSubscriptions, subscriptions, joins, courses, toGrade] =
+  const [active, recent, posts, lessons, pendingMembers, openReports, pendingSubscriptions, subscriptions, joins, courses, toGrade, account, received] =
     await Promise.all([
       prisma.communityMember.count({ where: { communityId: id, status: "ACTIVE" } }),
       prisma.communityMember.count({ where: { communityId: id, status: "ACTIVE", joinedAt: { gte: since } } }),
@@ -39,6 +40,8 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
       prisma.communityMember.findMany({ where: { communityId: id, joinedAt: { gte: weeksAgo } }, select: { joinedAt: true } }),
       prisma.course.count({ where: { communityId: id } }),
       prisma.assessmentSubmission.count({ where: { status: "SUBMITTED", assessment: { communityId: id } } }),
+      connectedAccount(id),
+      prisma.ledgerEntry.aggregate({ where: { communityId: id, currency: "USD", createdAt: { gte: since } }, _sum: { netAmount: true } }),
     ]);
 
   const monthly = subscriptions.reduce((sum, subscription) => {
@@ -85,12 +88,14 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
         </section>
         {sells ? (
         <section className="panel">
-          <h2 style={{ marginBottom: 4 }}>Ingresos recurrentes estimados</h2>
+          <h2 style={{ marginBottom: 4 }}>{account ? "Ingresos de los últimos 30 días" : "Ingresos recurrentes estimados"}</h2>
           <p style={{ fontFamily: "'Outfit Variable', sans-serif", fontSize: "1.6rem", fontWeight: 700, color: "var(--ink)" }}>
-            {formatMoney(monthly, community.currency, community.locale)}
+            {account ? formatMoney(Number(received._sum.netAmount ?? 0), "USD", community.locale) : formatMoney(monthly, community.currency, community.locale)}
           </p>
           <p className="small muted">
-            Calculado por mes con {subscriptions.length} {subscriptions.length === 1 ? "suscripción activa" : "suscripciones activas"}. No son cobros confirmados: los pagos recibidos están en Planes y pagos.
+            {account
+              ? "Lo que te queda de los pagos en línea, sin comisión ni tarifas y con los reembolsos descontados."
+              : `Calculado por mes con ${subscriptions.length} ${subscriptions.length === 1 ? "suscripción activa" : "suscripciones activas"}. No son cobros confirmados.`}
           </p>
         </section>
         ) : (

@@ -54,28 +54,29 @@ export function paymentStatus({ status, substatus }: Pick<WhopPayment, "status" 
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** Montos del pago en la moneda del plan. Whop puede informar tarifas y neto en dólares. */
+/** Montos en dólares, la moneda del saldo en Whop, más lo que se cobró en la moneda del plan. */
 export function paymentAmounts(payment: WhopPayment, fees: WhopFee[]) {
   const total = payment.total;
   if (!total) throw new Error(`El pago ${payment.id} no informa su total.`);
-  const gross = Number(total.amount);
-  const convert = (money: Money | null | undefined) => {
-    if (!money) return 0;
-    const amount = Number(money.amount);
-    if (money.currency === total.currency || amount === 0) return round(amount);
-    const usd = Number(payment.usd_total?.amount);
-    if (money.currency !== "usd" || !(usd > 0)) {
-      throw new Error(`El pago ${payment.id} mezcla ${money.currency} y ${total.currency}.`);
-    }
-    return round((amount * gross) / usd);
+  const charged = Number(total.amount);
+  const gross = Number(total.currency === "usd" ? total.amount : payment.usd_total?.amount ?? 0);
+  if (payment.paid_at && charged > 0 && !(gross > 0)) throw new Error(`El pago ${payment.id} no informa su total en dólares.`);
+  const toUsd = (money: Money | null | undefined) => {
+    const amount = Number(money?.amount ?? 0);
+    if (!money || amount === 0 || money.currency === "usd") return round(amount);
+    if (money.currency !== total.currency) throw new Error(`El pago ${payment.id} mezcla ${money.currency} y ${total.currency}.`);
+    return round((amount * gross) / charged);
   };
   const commissionFee = fees.find((fee) => fee.origin === "application_fee");
+  const commission = toUsd(commissionFee?.amount);
+  const net = toUsd(payment.amount_after_fees);
+  const toCharged = (usd: number) => (gross > 0 ? round((usd * charged) / gross) : 0);
   return {
-    currency: total.currency.toUpperCase(),
-    gross,
-    commission: convert(commissionFee?.amount),
+    gross: round(gross),
+    commission,
     hasCommission: Boolean(commissionFee),
-    net: convert(payment.amount_after_fees),
-    refunded: convert(payment.refunded_amount),
+    net,
+    refunded: toUsd(payment.refunded_amount),
+    charged: { currency: total.currency.toUpperCase(), amount: charged, commission: toCharged(commission), net: toCharged(net) },
   };
 }
