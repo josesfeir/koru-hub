@@ -27,6 +27,7 @@ Al registrarse se elige entrar como estudiante, creador o institución. Un cread
 - Resumen con indicadores y tareas pendientes
 - Miembros: aprobar, suspender, quitar, cambiar rol, ajustar XP y entregar insignias
 - Invitaciones por enlace y roles con jerarquía
+- Importar cursos y usuarios desde Skool, Circle y Kunfupay (por CSV, o con la API de Circle), con vista previa y sin duplicar
 - Editor de cursos, lecciones y cuestionarios
 - Evaluaciones tipo Moodle: alternativas, selección múltiple, verdadero o falso, respuesta corta, desarrollo y tareas con entrega
 - Escalas de notas por país o propias (1,0–7,0 con exigencia, 0–10, 0–20, porcentaje, letras o conceptos), ponderaciones y libro de notas exportable a CSV

@@ -20,6 +20,7 @@ const labels: Record<string, string> = {
   "member.xp_adjusted": "Ajustó XP",
   "badge.granted": "Entregó una insignia",
   "invitation.created": "Creó una invitación",
+  "course.imported": "Importó un curso",
   "gamification.updated": "Cambió las reglas de puntos",
   "levels.updated": "Cambió los niveles",
   "plan.created": "Creó un plan",

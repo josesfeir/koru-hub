@@ -11,8 +11,10 @@ export async function createInvitation(input: {
   role: Exclude<CommunityRole, "OWNER">;
   invitedBy: { id: string; name: string };
   brandName: string;
+  /** false: crea la invitación sin mandar el correo. */
+  notify?: boolean;
 }) {
-  const { community, email, role, invitedBy, brandName } = input;
+  const { community, email, role, invitedBy, brandName, notify = true } = input;
   const token = createToken();
   await prisma.$transaction(async (tx) => {
     await tx.invitation.updateMany({
@@ -39,6 +41,7 @@ export async function createInvitation(input: {
   });
 
   const link = appUrl(`/invite/${token}`);
+  if (!notify) return { link, sent: false };
   const sent = await sendEmail(
     email,
     `Te invitaron a ${community.name} en ${brandName}`,
