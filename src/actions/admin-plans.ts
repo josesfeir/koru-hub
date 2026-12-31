@@ -20,6 +20,8 @@ async function billingContext(slug: string) {
   return context;
 }
 
+const price = z.coerce.number({ error: "Escribe un precio." }).positive("El precio debe ser mayor a 0.").max(1e12);
+
 const refresh = (slug: string) => revalidatePath(`/community/${slug}`, "layout");
 
 function periodEnd(interval: string, from: Date) {
@@ -38,7 +40,7 @@ export async function createPlan(_: ActionResult, formData: FormData): Promise<A
         slug: z.string(),
         name: z.string().trim().min(2, "Escribe un nombre.").max(60),
         description: z.string().trim().max(500),
-        amount: z.coerce.number({ error: "Escribe un precio." }).positive("El precio debe ser mayor a 0.").max(1e12),
+        amount: price,
         interval: z.enum(["MONTHLY", "QUARTERLY", "YEARLY", "ONE_TIME"]),
       })
       .parse(fields(formData));
@@ -50,7 +52,7 @@ export async function createPlan(_: ActionResult, formData: FormData): Promise<A
           name: data.name,
           description: data.description || null,
           amount: data.amount,
-          currency: community.currency,
+          currency: "USD",
           interval: data.interval,
         },
       });
@@ -73,8 +75,33 @@ export async function togglePlan(_: ActionResult, formData: FormData): Promise<A
     const { community } = await billingContext(data.slug);
     const plan = await prisma.plan.findFirst({ where: { id: data.planId, communityId: community.id } });
     if (!plan) throw new UserError("Ese plan ya no existe.");
+    if (!plan.active && plan.currency !== "USD") throw new UserError("Primero escribe el precio en dólares.");
     await prisma.plan.update({ where: { id: plan.id }, data: { active: !plan.active } });
     refresh(data.slug);
+  });
+}
+
+/** Planes creados cuando los precios iban en moneda local: el dueño fija su precio en dólares y se reactivan. */
+export async function setDollarPrice(_: ActionResult, formData: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const data = z.object({ slug: z.string(), planId: z.string(), amount: price }).parse(fields(formData));
+    const { community, user } = await billingContext(data.slug);
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.plan.updateMany({
+        where: { id: data.planId, communityId: community.id, currency: { not: "USD" } },
+        data: { amount: data.amount, currency: "USD", active: true },
+      });
+      if (count === 0) throw new UserError("Ese plan ya tiene su precio en dólares.");
+      await audit(tx, {
+        communityId: community.id,
+        actorId: user.id,
+        action: "plan.priced",
+        targetType: "Plan",
+        targetId: data.planId,
+      });
+    });
+    refresh(data.slug);
+    return "Precio guardado. El plan está activo.";
   });
 }
 

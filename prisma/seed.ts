@@ -184,8 +184,8 @@ async function main() {
       communityId: community.id,
       name: "Círculo Pro",
       description: "Acceso a cursos avanzados y sesiones en vivo.",
-      amount: 15000,
-      currency: "CLP",
+      amount: 15,
+      currency: "USD",
       interval: "MONTHLY",
     },
   });

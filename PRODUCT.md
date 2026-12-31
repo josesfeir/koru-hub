@@ -18,18 +18,18 @@ Next.js with TypeScript on Vercel, PostgreSQL through Prisma, own email-and-pass
 
 ## Product Purpose
 
-Enable a community owner to create a branded community, invite and delegate staff roles, publish learning content, sell memberships and courses in a supported local currency, and manage members and revenue. Success means an owner can operate and monetize a community without engineering assistance while the platform safely isolates tenants and automates entitlement and payout state.
+Enable a community owner to create a branded community, invite and delegate staff roles, publish learning content, sell memberships and courses in US dollars, and manage members and revenue. Success means an owner can operate and monetize a community without engineering assistance while the platform safely isolates tenants and automates entitlement and payout state.
 
 ## Positioning
 
-A multi-tenant operating system for independent communities that combines a Skool-like membership and learning experience with owner-controlled branding, delegated staff administration, and localized payments through Whop.
+A multi-tenant operating system for independent communities that combines a Skool-like membership and learning experience with owner-controlled branding, delegated staff administration, and payments in US dollars through Whop.
 
 ## Operating Context
 
 - A person creates an account and establishes a community tenant.
 - The owner invites administrators, managers, agents, moderators, and instructors with scoped permissions.
 - The owner configures branding, plans, courses, content, and payment settings.
-- Customers purchase community access through Whop in the community's supported local currency.
+- Customers purchase community access through Whop in US dollars.
 - One Platform Owner account administers the platform: verifies institutions, approves white-label requests, and suspends communities or users.
 - Community tenants can be creators, training institutes, universities, companies, or non-profits.
 - White-label branding activates only after Platform Owner approval.
@@ -41,7 +41,7 @@ A multi-tenant operating system for independent communities that combines a Skoo
 - Global platform roles and community-scoped operational roles.
 - Role, subscription, and content entitlement are separate concerns.
 - Owner, administrator, manager, agent, moderator, instructor, member, and client/member behaviors must remain distinguishable.
-- A community owner can configure local-currency pricing through Whop.
+- A community owner can set prices in US dollars through Whop.
 - Each community collects in its own Whop subaccount and the platform commission is taken on every payment. Communities without Whop fall back to manual access.
 - Payments activate access through verified, idempotent webhooks rather than browser redirects.
 - Financial records must preserve original amount and currency and use an auditable ledger.

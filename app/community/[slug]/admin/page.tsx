@@ -36,7 +36,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
       prisma.communityMember.count({ where: { communityId: id, status: "PENDING" } }),
       prisma.report.count({ where: { communityId: id, status: "OPEN" } }),
       prisma.subscription.count({ where: { communityId: id, status: "PENDING", provider: "MANUAL" } }),
-      prisma.subscription.findMany({ where: { communityId: id, status: "ACTIVE" }, select: { amount: true, plan: { select: { interval: true } } } }),
+      prisma.subscription.findMany({ where: { communityId: id, status: "ACTIVE", currency: "USD" }, select: { amount: true, plan: { select: { interval: true } } } }),
       prisma.communityMember.findMany({ where: { communityId: id, joinedAt: { gte: weeksAgo } }, select: { joinedAt: true } }),
       prisma.course.count({ where: { communityId: id } }),
       prisma.assessmentSubmission.count({ where: { status: "SUBMITTED", assessment: { communityId: id } } }),
@@ -90,7 +90,7 @@ export default async function AdminOverviewPage({ params }: { params: Promise<{ 
         <section className="panel">
           <h2 style={{ marginBottom: 4 }}>{account ? "Ingresos de los últimos 30 días" : "Ingresos recurrentes estimados"}</h2>
           <p style={{ fontFamily: "'Outfit Variable', sans-serif", fontSize: "1.6rem", fontWeight: 700, color: "var(--ink)" }}>
-            {account ? formatMoney(Number(received._sum.netAmount ?? 0), "USD", community.locale) : formatMoney(monthly, community.currency, community.locale)}
+            {formatMoney(account ? Number(received._sum.netAmount ?? 0) : monthly, "USD", community.locale)}
           </p>
           <p className="small muted">
             {account

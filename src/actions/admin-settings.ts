@@ -31,7 +31,6 @@ export async function updateCommunity(_: ActionResult, formData: FormData): Prom
         organizationType: z.enum(organizationTypes),
         legalName: z.string().trim().max(120, "El nombre legal admite hasta 120 caracteres."),
         website: optionalHttpsUrl,
-        currency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, "Usa un código de moneda de 3 letras."),
         timezone: z.string().trim().refine((value) => {
           try {
             new Intl.DateTimeFormat("en", { timeZone: value });
@@ -73,7 +72,6 @@ export async function updateCommunity(_: ActionResult, formData: FormData): Prom
             data.organizationType === community.organizationType && (data.legalName || null) === community.legalName
               ? community.verifiedAt
               : null,
-          currency: data.currency,
           timezone: data.timezone,
         },
       });

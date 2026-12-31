@@ -2,7 +2,7 @@ import { Clock, CreditCard } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { createPlan, reviewSubscription, togglePlan } from "@/src/actions/admin-plans";
+import { createPlan, reviewSubscription, setDollarPrice, togglePlan } from "@/src/actions/admin-plans";
 import { connectPayments } from "@/src/actions/payments";
 import { ActionForm } from "@/src/components/action-form";
 import { Avatar, EmptyState, Field, PageHeading, SubmitButton } from "@/src/components/ui";
@@ -72,7 +72,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
 
   return (
     <>
-      <PageHeading title="Planes y pagos" description={`Precios en ${community.currency}.${account ? " Ingresos y saldo en dólares." : ""}`} />
+      <PageHeading title="Planes y pagos" description="Todos los montos están en dólares (USD)." />
       <section className="panel pending-note" style={{ marginBottom: 20 }}>
         {account ? <CreditCard size={20} aria-hidden /> : <Clock size={20} aria-hidden />}
         <div className="stack">
@@ -117,10 +117,16 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
               <div>
                 <strong>{plan.name}</strong>
                 <p className="small muted">
-                  {formatMoney(Number(plan.amount), plan.currency, community.locale)} {intervalLabels[plan.interval]} · {plan._count.subscriptions} activas
+                  {plan.currency === "USD" ? `${money(plan.amount, "USD")} ${intervalLabels[plan.interval]}` : "Escribe su precio en dólares para volver a venderlo"} · {plan._count.subscriptions} activas
                 </p>
               </div>
-              {canManage && (
+              {canManage && plan.currency !== "USD" && (
+                <ActionForm action={setDollarPrice} fields={{ slug, planId: plan.id }} className="row">
+                  <input name="amount" type="number" min={1} step="any" required placeholder="USD" aria-label={`Precio en dólares de ${plan.name}`} style={{ width: 90 }} />
+                  <SubmitButton small>Guardar</SubmitButton>
+                </ActionForm>
+              )}
+              {canManage && plan.currency === "USD" && (
                 <ActionForm action={togglePlan} fields={{ slug, planId: plan.id }} quiet>
                   <SubmitButton small variant="quiet">{plan.active ? "Desactivar" : "Activar"}</SubmitButton>
                 </ActionForm>
@@ -135,7 +141,7 @@ export default async function PlansPage({ params }: { params: Promise<{ slug: st
               <Field label="Nombre"><input name="name" required maxLength={60} /></Field>
               <Field label="Descripción"><textarea name="description" maxLength={500} style={{ minHeight: 70 }} /></Field>
               <div className="form-grid">
-                <Field label={`Precio (${community.currency})`}><input name="amount" type="number" min={1} step="any" required /></Field>
+                <Field label={"Precio (USD)"}><input name="amount" type="number" min={1} step="any" required /></Field>
                 <Field label="Frecuencia">
                   <select name="interval" defaultValue="MONTHLY">
                     <option value="MONTHLY">Mensual</option>

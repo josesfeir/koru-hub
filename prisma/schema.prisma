@@ -236,7 +236,7 @@ model Community {
   visibility       CommunityVisibility @default(PUBLIC)
   joinPolicy       JoinPolicy          @default(OPEN)
   countryCode      String              @default("CL")
-  currency         String              @default("CLP")
+  currency         String              @default("USD")
   locale           String              @default("es-CL")
   timezone         String              @default("America/Santiago")
   organizationType OrganizationType    @default(CREATOR)

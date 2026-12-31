@@ -68,7 +68,6 @@ export async function createCommunity(_: ActionResult, formData: FormData): Prom
           legalName: data.legalName || null,
           website: data.website,
           countryCode: country.code,
-          currency: country.currency,
           timezone: country.timezone,
           locale: country.locale,
         },
@@ -158,7 +157,7 @@ export async function requestPlan(_: ActionResult, formData: FormData): Promise<
       }
       // Quien dejó el pago a medias retoma la misma suscripción.
       const pending = open.find((item) => item.status === "PENDING");
-      if (pending) return tx.subscription.update({ where: { id: pending.id }, data: { provider: "WHOP" } });
+      if (pending) return tx.subscription.update({ where: { id: pending.id }, data: { provider: "WHOP", amount: plan.amount, currency: plan.currency } });
       return tx.subscription.create({
         data: {
           provider: account ? "WHOP" : "MANUAL",

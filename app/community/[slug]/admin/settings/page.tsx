@@ -77,7 +77,6 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           </Field>
           <Field label="Nombre legal"><input name="legalName" defaultValue={community.legalName ?? ""} maxLength={120} /></Field>
           <Field label="Sitio web"><input name="website" type="url" defaultValue={community.website ?? ""} /></Field>
-          <Field label="Moneda"><input name="currency" defaultValue={community.currency} maxLength={3} required /></Field>
           <Field label="Zona horaria"><input name="timezone" defaultValue={community.timezone} required /></Field>
           <div className="span-2"><SubmitButton>Guardar cambios</SubmitButton></div>
         </ActionForm>

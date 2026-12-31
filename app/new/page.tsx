@@ -105,7 +105,7 @@ export default async function NewCommunityPage({ searchParams }: { searchParams:
                 </Field>
               </>
             )}
-            <Field label="País" hint="Define la moneda, la zona horaria y la escala de notas inicial.">
+            <Field label="País" hint="Define la zona horaria y la escala de notas inicial.">
               <select name="countryCode" defaultValue="CL">
                 {countries.map((country) => <option key={country.code} value={country.code}>{country.name}</option>)}
               </select>

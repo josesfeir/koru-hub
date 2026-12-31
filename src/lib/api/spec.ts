@@ -68,7 +68,7 @@ export const endpoints: ApiEndpoint[] = [
         tagline: "Capacitación técnica",
         organizationType: "TRAINING_INSTITUTE",
         verified: true,
-        currency: "CLP",
+        currency: "USD",
         timezone: "America/Santiago",
         memberCount: 1280,
       },

@@ -124,9 +124,9 @@ El dueño activa los cobros en **Administrar → Planes y pagos**. Koru Hub crea
 2. En el panel de Whop, **Developer → Webhooks → Create webhook**, con la URL `https://tu-dominio/api/webhooks/whop`, **Subaccount events** activado y estos eventos: `payment.succeeded`, `payment.failed`, `membership.activated`, `membership.updated`, `refund.created`, `refund.updated`, `dispute.created`, `dispute.updated`.
 3. Guarda el secreto del webhook en `WHOP_WEBHOOK_SECRET`.
 
-En modo de prueba solo el Platform Owner puede activar cobros, en comunidades de las que sea dueño: cualquiera entra con una tarjeta falsa. Las cuentas de prueba no sirven con la clave real; al cambiarla, cada comunidad activa los cobros de nuevo. Whop no admite córdobas (NIO).
+En modo de prueba solo el Platform Owner puede activar cobros, en comunidades de las que sea dueño: cualquiera entra con una tarjeta falsa. Las cuentas de prueba no sirven con la clave real; al cambiarla, cada comunidad activa los cobros de nuevo.
 
-El panel muestra ingresos y saldo en dólares, como los informa Whop. `LedgerEntry` se guarda en USD y `Payment` conserva el monto y la moneda que pagó el alumno.
+Todos los precios, cobros e ingresos son en dólares (USD). Los planes creados en moneda local quedaron desactivados hasta que el dueño escriba su precio en dólares en **Planes y pagos**.
 
 **Pasar a producción:** crea la clave y el webhook en `whop.com` (no en `sandbox.whop.com`), guarda `WHOP_API_KEY` y el nuevo `WHOP_WEBHOOK_SECRET`, y vuelve a desplegar. Sin `WHOP_WEBHOOK_SECRET` los cobros quedan apagados.
 
