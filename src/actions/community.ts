@@ -16,6 +16,7 @@ import { optionalHttpsUrl } from "@/src/lib/validation";
 import { communityTarget, track } from "@/src/lib/meta/capi";
 import { rateLimit } from "@/src/lib/rate-limit";
 import { getMembership, requireCommunity } from "@/src/lib/auth/guards";
+import { outranks } from "@/src/lib/auth/permissions";
 import { requireUser } from "@/src/lib/auth/session";
 import { hashToken } from "@/src/lib/auth/tokens";
 
@@ -222,11 +223,17 @@ export async function acceptInvitation(_: ActionResult, formData: FormData): Pro
     if (invitation.email !== user.email) {
       throw new UserError(`Esta invitación es para ${invitation.email}. Entra con esa cuenta.`);
     }
+    const existing = await getMembership(invitation.communityId);
+    if (existing?.status === "SUSPENDED") {
+      throw new UserError("Tu acceso a esta comunidad está suspendido.");
+    }
+    // Aceptar nunca baja de rol a quien ya está activo: así la comunidad no pierde a su dueño.
+    const keepsRole = existing?.status === "ACTIVE" && outranks(existing.role, invitation.role);
     await prisma.$transaction([
       prisma.communityMember.upsert({
         where: { communityId_userId: { communityId: invitation.communityId, userId: user.id } },
         create: { communityId: invitation.communityId, userId: user.id, role: invitation.role },
-        update: { role: invitation.role, status: "ACTIVE" },
+        update: keepsRole ? {} : { role: invitation.role, status: "ACTIVE" },
       }),
       prisma.invitation.update({ where: { id: invitation.id }, data: { acceptedAt: new Date() } }),
     ]);

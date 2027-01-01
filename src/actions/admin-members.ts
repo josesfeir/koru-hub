@@ -259,6 +259,8 @@ export async function transferCommunity(_: ActionResult, formData: FormData): Pr
       // Primero se libera el índice único de dueño.
       await tx.communityMember.update({ where: { id: member.id }, data: { role: "ADMIN" } });
       await tx.communityMember.update({ where: { id: target.id }, data: { role: "OWNER" } });
+      // Quien deja de ser dueño conserva una copia de sus claves de API.
+      await tx.apiKey.updateMany({ where: { communityId: community.id, revokedAt: null }, data: { revokedAt: new Date() } });
       await audit(tx, {
         communityId: community.id,
         actorId: user.id,

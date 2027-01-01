@@ -106,7 +106,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
       {isOwner && (
         <section className="panel danger-zone stack">
           <h2>Zona delicada</h2>
-          <ActionForm action={transferCommunity} fields={{ slug }} className="form-grid" confirm="Dejarás de ser dueño y pasarás a administrador. ¿Continuar?">
+          <ActionForm action={transferCommunity} fields={{ slug }} className="form-grid" confirm="Dejarás de ser dueño y pasarás a administrador. Las claves de API se revocarán. ¿Continuar?">
             <Field label="Transferir la comunidad a">
               <select name="memberId" defaultValue="">
                 <option value="" disabled>Elegir persona</option>

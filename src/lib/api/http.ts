@@ -47,9 +47,9 @@ async function authenticate(request: Request, required: "READ" | "WRITE") {
   }
   const key = await prisma.apiKey.findUnique({
     where: { keyHash: hashToken(match[1]) },
-    include: { community: true, createdBy: { select: { id: true, name: true } } },
+    include: { community: true, createdBy: { select: { id: true, name: true, suspendedAt: true } } },
   });
-  if (!key || key.revokedAt || key.community.deletedAt || key.community.suspendedAt) {
+  if (!key || key.revokedAt || key.createdBy.suspendedAt || key.community.deletedAt || key.community.suspendedAt) {
     throw new ApiError(401, "unauthorized", "La clave de API no es válida o fue revocada.");
   }
   if (!scopeAllows(key.scope, required)) {
